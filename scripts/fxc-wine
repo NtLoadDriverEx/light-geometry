@@ -1,0 +1,51 @@
+#!/bin/bash
+# Runs Microsoft's fxc.exe (the HLSL compiler from the Windows SDK) through Wine, so that
+# vendor/gpui/build.rs can compile GPUI's Direct3D shaders on a non-Windows host:
+#
+#     GPUI_FXC_PATH=scripts/fxc-wine cargo build --release --target x86_64-pc-windows-gnu
+#
+# scripts/build-windows.sh installs the tools this needs under target/windows-tools/ and sets
+# GPUI_FXC_PATH itself; this wrapper only translates the command line.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+tools="${UNI_WINDOWS_TOOLS:-$root/target/windows-tools}"
+wine="$tools/Wine Devel.app/Contents/Resources/wine/bin/wine"
+fxc="$tools/fxc/fxc.exe"
+
+for file in "$wine" "$fxc" "$tools/fxc/d3dcompiler_47.dll"; do
+    if [[ ! -f $file ]]; then
+        echo "fxc-wine: missing $file (run scripts/build-windows.sh to install it)" >&2
+        exit 127
+    fi
+done
+
+export WINEPREFIX="$tools/wineprefix"
+export WINEDEBUG="${WINEDEBUG:--all}"
+# `d3dcompiler_47=n`: native only. The shaders must be compiled by the genuine d3dcompiler_47.dll
+# sitting next to fxc.exe; with this override Wine fails to start fxc rather than fall back to its
+# own reimplementation of that DLL. The rest keeps Wine from offering to install Mono/Gecko.
+export WINEDLLOVERRIDES="d3dcompiler_47=n;mscoree,mshtml="
+# Wine's macOS driver initialises MoltenVK, which logs to stderr.
+export MVK_CONFIG_LOG_LEVEL=0
+
+# fxc switches start with `/`, and so do absolute host paths. Rewrite the latter (anything that
+# sits in an existing directory, e.g. the shader source and the `/Fh` output) to Wine's `Z:` drive.
+args=()
+for arg in "$@"; do
+    if [[ $arg == /*/* && -d ${arg%/*} ]]; then
+        arg="Z:${arg//\//\\}"
+    fi
+    args+=("$arg")
+done
+
+# Wine's background processes (wineserver, services.exe, ...) outlive fxc by a few seconds and
+# inherit its stdio. Handing them the caller's pipes would make a caller that reads to EOF (as
+# build.rs does) wait for them on every call, so fxc writes to a file that is replayed afterwards.
+# fxc reports diagnostics on stdout; build.rs only shows stderr when the compile fails.
+log="$(mktemp -t fxc-wine)"
+trap 'rm -f "$log"' EXIT
+status=0
+"$wine" "$fxc" ${args[@]+"${args[@]}"} </dev/null >"$log" 2>&1 || status=$?
+cat "$log" >&2
+exit "$status"
