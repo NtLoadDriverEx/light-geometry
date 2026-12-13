@@ -176,7 +176,8 @@ build() {
     #   two builds of the same sources; without it rebuilding gives a bit-identical uni.exe.
     # No -static: the Rust target already links libgcc and winpthreads statically (check_exe below
     #   fails if a MinGW runtime DLL ever shows up among the imports).
-    export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS="-C link-arg=-mwindows -C link-arg=-Wl,--no-insert-timestamp"
+    # --remap-path-prefix keeps the build machine's home directory out of panic messages.
+    export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS="-C link-arg=-mwindows -C link-arg=-Wl,--no-insert-timestamp -C strip=symbols --remap-path-prefix=$HOME=~"
     cargo build --release --locked --target "$TARGET"
 }
 

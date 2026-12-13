@@ -8,6 +8,16 @@ Web version: https://ntloaddriverex.github.io/light-geometry-web/
 
 It is a model visualization of doi:10.5281/zenodo.24616012, not atomic spectra.
 
+## Download
+
+Test builds for macOS (Apple Silicon and Intel) and Windows x64 are on the
+[releases page](https://github.com/NtLoadDriverEx/light-geometry/releases). They are not signed
+by a registered developer:
+
+- macOS: unzip, then right-click the app and choose Open (or allow it under System Settings →
+  Privacy & Security).
+- Windows: unzip and run; on the SmartScreen prompt choose More info → Run anyway.
+
 ## Run
 
 ```sh
@@ -39,6 +49,8 @@ scripts/build-windows.sh    # -> target/x86_64-pc-windows-gnu/release/uni.exe
 GPUI's Direct3D renderer needs its shaders compiled by Microsoft's `fxc.exe`, so the script
 downloads a portable Wine and the Windows SDK tools into `target/windows-tools/` (pinned by
 SHA-256) and runs fxc through Wine. The resulting build has not been tested on Windows yet.
+
+`scripts/package-macos.sh` builds the universal macOS app and zips it into `target/dist/`.
 
 ## Layout
 
